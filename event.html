@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event · EventSpark Admin</title>
+<script src="auth.js"></script>
+<script src="theme.js"></script>
+<script>if (window.EventSparkAuth) { window.EventSparkAuth.requireAuth('admin'); }</script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="auth.css">
+<style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        background-color: var(--background);
+        color: var(--text);
+        line-height: 1.6;
+    }
+    [hidden] { display: none !important; }
+    .page {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 24px 20px 48px;
+    }
+    .header {
+        background: var(--accent);
+        color: #fff;
+        border-radius: 16px;
+        padding: 26px 32px;
+    }
+    .back-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 16px;
+        padding: 7px 13px;
+        border-radius: 8px;
+        background: var(--back-link-bg);
+        border: 1px solid var(--back-link-border);
+        color: #fff;
+        font-size: 13.5px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: background 0.15s;
+    }
+    .back-link:hover { background: var(--back-link-hover); }
+    .header h1 {
+        font-size: 30px;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+    .event-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-top: 8px;
+        font-size: 15px;
+        color: var(--today-color);
+    }
+    .meta-dot { opacity: 0.6; }
+
+    .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 24px 26px;
+        margin-top: 18px;
+        box-shadow: var(--card-shadow);
+    }
+    .card h2 {
+        font-size: 18px;
+        font-weight: 600;
+        color: var(--text);
+        margin-bottom: 14px;
+    }
+    .table-scroll { overflow-x: auto; }
+    .guest-table {
+        width: 100%;
+        min-width: 680px;
+        border-collapse: collapse;
+    }
+    .guest-table th {
+        padding: 0 12px 10px;
+        border-bottom: 1px solid var(--border);
+        text-align: left;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--muted);
+    }
+    .guest-table td {
+        padding: 14px 12px;
+        border-bottom: 1px solid var(--table-row-border);
+        font-size: 14px;
+        color: var(--text);
+        vertical-align: middle;
+    }
+    .guest-table tbody tr:last-child td { border-bottom: none; }
+    .guest-name { font-weight: 600; color: var(--text); }
+    .muted { color: var(--muted); }
+    .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 13px;
+        letter-spacing: 0.02em;
+        color: var(--text);
+    }
+    .no-ticket {
+        color: var(--muted);
+        font-size: 13px;
+        font-style: italic;
+    }
+    .badge {
+        display: inline-block;
+        padding: 4px 11px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        white-space: nowrap;
+    }
+    .badge.valid { background: var(--valid-bg); color: var(--valid-text); border: 1px solid var(--valid-border); }
+    .badge.checked-in { background: var(--checked-bg); color: var(--checked-text); border: 1px solid var(--checked-border); }
+    .badge.void { background: var(--void-bg); color: var(--void-text); border: 1px solid var(--void-border); }
+    .empty {
+        padding: 28px 8px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 15px;
+    }
+    .not-found p { max-width: 60ch; color: var(--muted); font-size: 14px; }
+    .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+    }
+    a:focus-visible, .back-link:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+    }
+    html[data-theme="dark"] a:focus-visible,
+    html[data-theme="dark"] .back-link:focus-visible {
+        outline-color: var(--accent);
+    }
+    @media (max-width: 760px) {
+        .header { padding: 22px; }
+        .header h1 { font-size: 26px; }
+        .card { padding: 20px; }
+    }
+</style>
+</head>
+<body>
+    <main class="page">
+        <header class="header">
+            <div class="header-top">
+                <a class="back-link" href="index.html">← Back to Home</a>
+                <div class="header-actions">
+                    <a class="signout-link" href="account.html">Account</a>
+                    <a class="signout-link" href="login.html" data-signout>Sign out</a>
+                </div>
+            </div>
+            <h1 id="event-name">Event</h1>
+            <p class="event-meta" id="event-meta">
+                <span id="event-date"></span>
+                <span class="meta-dot" aria-hidden="true">·</span>
+                <span id="event-location"></span>
+            </p>
+        </header>
+
+        <section class="card" id="guest-card" aria-labelledby="guest-heading">
+            <h2 id="guest-heading">Guest list</h2>
+            <div class="table-scroll" id="table-wrap">
+                <table class="guest-table">
+                    <caption class="visually-hidden">Guests for this event</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Guest name</th>
+                            <th scope="col">Email</th>
+                            <th scope="col">RSVP status</th>
+                            <th scope="col">Ticket ID</th>
+                            <th scope="col">Ticket status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="guest-rows"></tbody>
+                </table>
+            </div>
+            <p class="empty" id="empty-state" hidden>No guests yet for this event.</p>
+        </section>
+
+        <section class="card not-found" id="not-found" hidden>
+            <p>We couldn't find an event for that link. Check the address, or go back to the events page.</p>
+        </section>
+    </main>
+
+    <script src="store.js"></script>
+    <script>
+        (function () {
+            'use strict';
+
+            var Store = window.EventSparkStore;
+            var params = new URLSearchParams(window.location.search);
+            var eventId = params.get('id') || params.get('event') || '';
+            var event = null;
+
+            if (Store && eventId) {
+                try {
+                    event = Store.getEvent(eventId);
+                } catch (error) {
+                    event = null;
+                }
+            }
+
+            var els = {
+                name: document.getElementById('event-name'),
+                meta: document.getElementById('event-meta'),
+                date: document.getElementById('event-date'),
+                location: document.getElementById('event-location'),
+                guestCard: document.getElementById('guest-card'),
+                tableWrap: document.getElementById('table-wrap'),
+                rows: document.getElementById('guest-rows'),
+                emptyState: document.getElementById('empty-state'),
+                notFound: document.getElementById('not-found')
+            };
+
+            var STATUS_LABELS = {
+                'valid': 'Valid',
+                'checked-in': 'Checked In',
+                'void': 'Void'
+            };
+
+            function setText(element, text) {
+                if (element) element.textContent = text;
+            }
+
+            function renderNotFound() {
+                document.title = 'Event not found · EventSpark Admin';
+                setText(els.name, 'Event not found');
+                els.meta.hidden = true;
+                els.guestCard.hidden = true;
+                els.notFound.hidden = false;
+            }
+
+            function statusBadge(status) {
+                var badge = document.createElement('span');
+                badge.className = 'badge ' + status;
+                badge.textContent = STATUS_LABELS[status] || 'Valid';
+                return badge;
+            }
+
+            function appendCell(row, content) {
+                var cell = document.createElement('td');
+                if (typeof content === 'string') {
+                    cell.textContent = content;
+                } else {
+                    cell.appendChild(content);
+                }
+                row.appendChild(cell);
+                return cell;
+            }
+
+            function renderRows() {
+                var guests = Store.guestRowsForEvent(event);
+                els.rows.innerHTML = '';
+
+                if (guests.length === 0) {
+                    els.tableWrap.hidden = true;
+                    els.emptyState.hidden = false;
+                    return;
+                }
+
+                els.tableWrap.hidden = false;
+                els.emptyState.hidden = true;
+
+                guests.forEach(function (guest) {
+                    var row = document.createElement('tr');
+
+                    var name = document.createElement('span');
+                    name.className = 'guest-name';
+                    name.textContent = guest.name;
+                    appendCell(row, name);
+
+                    appendCell(row, guest.email ? guest.email : '—');
+                    row.lastChild.className = 'muted';
+
+                    appendCell(row, guest.rsvpStatus);
+
+                    if (guest.ticketId) {
+                        var ticketId = document.createElement('span');
+                        ticketId.className = 'mono';
+                        ticketId.textContent = guest.ticketId;
+                        appendCell(row, ticketId);
+                    } else {
+                        var noTicket = document.createElement('span');
+                        noTicket.className = 'no-ticket';
+                        noTicket.textContent = 'No ticket';
+                        appendCell(row, noTicket);
+                    }
+
+                    if (guest.ticketStatus && STATUS_LABELS[guest.ticketStatus]) {
+                        appendCell(row, statusBadge(guest.ticketStatus));
+                    } else {
+                        var none = document.createElement('span');
+                        none.className = 'muted';
+                        none.textContent = '—';
+                        appendCell(row, none);
+                    }
+
+                    els.rows.appendChild(row);
+                });
+            }
+
+            function render() {
+                if (!Store || !event) {
+                    renderNotFound();
+                    return;
+                }
+
+                document.title = event.title + ' · EventSpark Admin';
+                setText(els.name, event.title || 'Untitled event');
+                setText(els.date, event.date || 'Date to be announced');
+                setText(els.location, event.location || 'Location to be announced');
+
+                els.meta.hidden = false;
+                els.guestCard.hidden = false;
+                els.notFound.hidden = true;
+
+                renderRows();
+            }
+
+            render();
+        })();
+    </script>
+</body>
+</html>

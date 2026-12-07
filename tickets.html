@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EventSpark Admin — Tickets</title>
+<script src="auth.js"></script>
+<script src="theme.js"></script>
+<script>if (window.EventSparkAuth) { window.EventSparkAuth.requireAuth('admin'); }</script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="auth.css">
+<!-- Free QR library (davidshimjs/qrcodejs, MIT) loaded from CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        background-color: var(--background);
+        color: var(--text);
+        line-height: 1.6;
+    }
+    .page {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 24px 20px 48px;
+    }
+    .header {
+        background: var(--accent);
+        color: #fff;
+        border-radius: 16px;
+        padding: 28px 32px;
+    }
+    .header h1 {
+        font-size: 30px;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+    .header .today {
+        margin-top: 6px;
+        font-size: 15px;
+        font-weight: 400;
+        color: var(--today-color);
+    }
+    .main-nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 20px;
+    }
+    .main-nav a {
+        color: #fff;
+        text-decoration: none;
+        font-size: 13.5px;
+        font-weight: 600;
+        padding: 7px 14px;
+        border-radius: 8px;
+        background: var(--nav-pill-bg);
+        border: 1px solid var(--nav-pill-border);
+        transition: background 0.15s;
+    }
+    .main-nav a:hover { background: var(--nav-pill-hover); }
+    .main-nav a.current { background: var(--nav-pill-active-bg); color: var(--nav-pill-active-text); border-color: var(--nav-pill-active-border); }
+
+    .section-title {
+        margin: 30px 0 6px;
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--section-title-color);
+    }
+    .section-sub {
+        margin-bottom: 14px;
+        font-size: 14px;
+        color: var(--muted);
+    }
+
+    .stats {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 18px;
+        margin-top: 18px;
+    }
+    .stat-card {
+        background: var(--stat-card-bg);
+        border: 1px solid var(--stat-card-border);
+        border-radius: var(--radius);
+        padding: 22px 24px;
+        box-shadow: var(--card-shadow);
+    }
+    .stat-value {
+        font-size: 40px;
+        font-weight: 700;
+        line-height: 1.1;
+        color: var(--stat-value-color);
+        font-variant-numeric: tabular-nums;
+    }
+    .stat-label {
+        margin-top: 4px;
+        font-size: 14px;
+        font-weight: 600
+        color: var(--stat-label-color);
+    }
+
+    .message {
+        margin-bottom: 16px;
+        padding: 11px 14px;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        display: none;
+    }
+    .message.success { background: var(--success-bg); color: var(--success-text); border: 1px solid var(--success-border); }
+    .message.error { background: var(--error-bg); color: var(--error-text); border: 1px solid var(--error-border); }
+
+    .ticket-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 18px;
+    }
+    .ticket-card {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 20px 22px;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+    }
+    .ticket-card[data-status="void"] { background: #fbfcfd; }
+    .ticket-card[data-status="void"] .ticket-id {
+        color: #94a3b8;
+        text-decoration: line-through;
+        text-decoration-thickness: 2px;
+    }
+    .ticket-card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 4px;
+    }
+    .guest-name { font-size: 17px; font-weight: 600; color: #111; }
+    .guest-email { font-size: 13px; color: var(--muted); word-break: break-all; }
+
+    .ticket-id {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 26px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        color: #111;
+        margin: 8px 0 4px;
+        word-break: break-all;
+    }
+
+    .badge {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        white-space: nowrap;
+    }
+    .badge.valid { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .badge.checked-in { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .badge.void { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+
+    .ticket-meta {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        margin-top: 4px;
+        font-size: 13px;
+        color: var(--muted);
+    }
+    .ticket-meta strong { color: #475569; font-weight: 600; }
+
+    .ticket-actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 16px;
+        padding-top: 14px;
+        border-top: 1px solid #eef1f4;
+    }
+    button.void-btn {
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 8px 16px;
+        border-radius: 8px;
+        cursor: pointer;
+        border: 1px solid #e2e7ee;
+        background: #fff;
+        color: #b91c1c;
+        transition: background 0.15s, border-color 0.15s;
+    }
+    button.void-btn:hover { background: #fef2f2; border-color: #fca5a5; }
+    button.void-btn:disabled {
+        cursor: not-allowed;
+        color: #94a3b8;
+        border-color: #e2e7ee;
+        background: #f8fafc;
+    }
+
+    /* QR code block */
+    .qr-block {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        margin-top: 16px;
+        padding-top: 16px;
+        border-top: 1px solid #eef1f4;
+    }
+    .qr-canvas {
+        width: 180px;
+        height: 180px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #fff;
+        border: 1px solid #e2e7ee;
+        border-radius: 10px;
+        overflow: hidden;
+    }
+    .qr-canvas img,
+    .qr-canvas canvas {
+        display: block;
+        width: 180px !important;
+        height: 180px !important;
+        image-rendering: pixelated;
+    }
+    .qr-fallback {
+        width: 180px;
+        height: 180px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 16px;
+        font-size: 12px;
+        line-height: 1.5;
+        color: #94a3b8;
+        background: repeating-linear-gradient(45deg, #f8fafc, #f8fafc 8px, #f1f5f9 8px, #f1f5f9 16px);
+    }
+    .qr-block.voided .qr-canvas { opacity: 0.45; filter: grayscale(1); }
+    .qr-caption {
+        margin-top: 8px;
+        font-size: 11px;
+        color: #94a3b8;
+        letter-spacing: 0.02em;
+    }
+    .qr-download {
+        margin-top: 6px;
+        padding: 2px 4px;
+        background: none;
+        border: none;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--accent);
+        text-decoration: none;
+        cursor: pointer;
+    }
+    .qr-download:hover { text-decoration: underline; text-underline-offset: 2px; }
+    .qr-download:disabled,
+    .qr-download[aria-disabled="true"] {
+        color: #94a3b8;
+        cursor: not-allowed;
+        text-decoration: none;
+    }
+
+    .empty-state {
+        background: var(--surface);
+        border: 1px dashed #cbd5e1;
+        border-radius: var(--radius);
+        padding: 48px 24px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 15px;
+    }
+    .empty-state a { color: var(--accent); font-weight: 600; }
+
+    /* Void confirmation dialog */
+    .modal-overlay {
+        position: fixed;
+        inset: 0;
+        background: var(--modal-overlay);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        z-index: 50;
+    }
+    .modal-overlay.open { display: flex; }
+    .confirm {
+        background: var(--modal-bg);
+        border-radius: var(--radius);
+        width: 100%;
+        max-width: 420px;
+        padding: 26px 28px;
+        box-shadow: var(--modal-shadow);
+    }
+    .confirm h2 { font-size: 18px; font-weight: 600; margin-bottom: 8px; color: var(--text); }
+    .confirm p { font-size: 14px; color: var(--muted); margin-bottom: 20px; }
+    .confirm .code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-weight: 700;
+        color: var(--text);
+    }
+    .confirm-actions { display: flex; gap: 10px; }
+    .confirm-actions button {
+        flex: 1;
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        padding: 10px;
+        border-radius: 8px;
+        cursor: pointer;
+        border: 1px solid var(--confirm-btn-border);
+        background: var(--confirm-btn-bg);
+        color: var(--text);
+    }
+    .confirm-actions button:hover { background: var(--confirm-btn-hover); }
+    .confirm-actions button.danger {
+        background: var(--confirm-btn-danger-bg);
+        border-color: var(--confirm-btn-danger-border);
+        color: #fff;
+    }
+    .confirm-actions button.danger:hover { background: var(--confirm-btn-danger-hover); border-color: var(--confirm-btn-danger-hover); }
+
+    .main-nav a:focus-visible,
+    button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+    }
+    .main-nav a:focus-visible { outline-color: #fff; }
+    html[data-theme="dark"] .main-nav a:focus-visible {
+        outline-color: var(--accent);
+    }
+
+    @media (max-width: 900px) {
+        .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 760px) {
+        .header { padding: 24px; }
+        .header h1 { font-size: 26px; }
+    }
+    @media (max-width: 560px) {
+        .stats { grid-template-columns: 1fr; }
+        .stat-value { font-size: 34px; }
+    }
+</style>
+</head>
+<body>
+    <main class="page">
+        <header class="header">
+            <h1>EventSpark Admin</h1>
+            <p class="today" id="today-date"></p>
+            <nav class="main-nav" aria-label="Admin sections">
+                <a href="index.html">Events</a>
+                <a href="organizer.html">Organizer Portal</a>
+                <a href="tickets.html" class="current" aria-current="page">Tickets</a>
+                <a href="check-in.html">Check-In</a>
+                <a href="account.html">Account</a>
+                <a href="login.html" data-signout>Sign out</a>
+            </nav>
+        </header>
+
+        <section class="stats" aria-label="Ticket overview">
+            <div class="stat-card">
+                <div class="stat-value" id="stat-total">0</div>
+                <div class="stat-label">Total</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stat-valid">0</div>
+                <div class="stat-label">Valid</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stat-checked">0</div>
+                <div class="stat-label">Checked In</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stat-void">0</div>
+                <div class="stat-label">Void</div>
+            </div>
+        </section>
+
+        <h2 class="section-title">All tickets</h2>
+        <p class="section-sub">Every ticket issued for EventSpark events, saved in this browser.</p>
+
+        <div id="message" class="message" role="status" aria-live="polite"></div>
+        <div class="ticket-grid" id="ticket-grid"></div>
+    </main>
+
+    <div class="modal-overlay" id="void-modal">
+        <div class="confirm">
+            <h2>Void this ticket?</h2>
+            <p>Ticket <span class="code" id="void-code">—</span> for <span class="code" id="void-name">—</span> will be marked as <strong>Void</strong> and can no longer be used for entry. This cannot be undone.</p>
+            <div class="confirm-actions">
+                <button type="button" onclick="closeVoidDialog()">Cancel</button>
+                <button type="button" class="danger" id="confirm-void-btn">Void Ticket</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ---------- Storage ---------- */
+        const TICKETS_KEY = 'eventspark_tickets';
+
+        function loadTickets() {
+            try {
+                const raw = localStorage.getItem(TICKETS_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveTickets(tickets) {
+            localStorage.setItem(TICKETS_KEY, JSON.stringify(tickets));
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text == null ? '' : String(text);
+            return div.innerHTML;
+        }
+
+        /* ---------- Status ---------- */
+        // Store canonical lowercase ("valid" | "checked-in" | "void"); display friendly labels.
+        function normalizeStatus(status) {
+            const s = String(status || 'valid').trim().toLowerCase().replace(/\s+/g, '-');
+            if (s === 'checked-in' || s === 'checkedin') return 'checked-in';
+            if (s === 'void' || s === 'voided') return 'void';
+            return 'valid';
+        }
+
+        const STATUS_LABEL = {
+            'valid': 'Valid',
+            'checked-in': 'Checked In',
+            'void': 'Void'
+        };
+
+        /* ---------- Formatting ---------- */
+        function formatIssued(value) {
+            const d = new Date(value);
+            if (isNaN(d.getTime())) return String(value || '—');
+            return d.toLocaleString(undefined, {
+                dateStyle: 'medium',
+                timeStyle: 'short'
+            });
+        }
+
+        /* ---------- Messages ---------- */
+        function showMessage(text, type) {
+            const el = document.getElementById('message');
+            el.className = 'message ' + (type || 'success');
+            el.textContent = text;
+            el.style.display = 'block';
+            clearTimeout(showMessage._t);
+            showMessage._t = setTimeout(() => { el.style.display = 'none'; }, 4000);
+        }
+
+        function renderToday() {
+            const el = document.getElementById('today-date');
+            if (!el) return;
+            const now = new Date();
+            try {
+                el.textContent = now.toLocaleDateString(undefined, {
+                    weekday: 'long',
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric'
+                });
+            } catch (error) {
+                el.textContent = now.toDateString();
+            }
+        }
+
+        /* ---------- Render ---------- */
+        function render() {
+            const tickets = loadTickets();
+            const grid = document.getElementById('ticket-grid');
+
+            // Newest first
+            const sorted = tickets.slice().sort((a, b) => {
+                const ta = new Date(a.issuedAt).getTime() || 0;
+                const tb = new Date(b.issuedAt).getTime() || 0;
+                return tb - ta;
+            });
+
+            const counts = { valid: 0, 'checked-in': 0, void: 0 };
+            sorted.forEach(t => { counts[normalizeStatus(t.status)]++; });
+
+            document.getElementById('stat-total').textContent = sorted.length;
+            document.getElementById('stat-valid').textContent = counts.valid;
+            document.getElementById('stat-checked').textContent = counts['checked-in'];
+            document.getElementById('stat-void').textContent = counts.void;
+
+            if (sorted.length === 0) {
+                grid.innerHTML =
+                    '<div class="empty-state" style="grid-column:1/-1;">' +
+                        'No tickets issued yet.' +
+                    '</div>';
+                return;
+            }
+
+            grid.innerHTML = sorted.map(ticket => {
+                const status = normalizeStatus(ticket.status);
+                const isVoid = status === 'void';
+
+                return '' +
+                    '<div class="ticket-card" data-status="' + status + '">' +
+                        '<div class="ticket-card-top">' +
+                            '<div>' +
+                                '<div class="guest-name">' + escapeHtml(ticket.guestName || 'Unknown guest') + '</div>' +
+                                '<div class="guest-email">' + escapeHtml(ticket.guestEmail || '') + '</div>' +
+                            '</div>' +
+                            '<span class="badge ' + status + '">' + STATUS_LABEL[status] + '</span>' +
+                        '</div>' +
+                        '<div class="ticket-id">' + escapeHtml(ticket.ticketId || '—') + '</div>' +
+                        '<div class="ticket-meta">' +
+                            '<span><strong>Issued:</strong> ' + escapeHtml(formatIssued(ticket.issuedAt)) + '</span>' +
+                            '<span><strong>Event:</strong> ' + escapeHtml(ticket.eventId || '—') + '</span>' +
+                        '</div>' +
+                        '<div class="ticket-actions">' +
+                            '<button type="button" class="void-btn"' + (isVoid ? ' disabled' : '') + ' data-ticket-id="' + escapeHtml(ticket.ticketId || '') + '">' +
+                                (isVoid ? 'Voided' : 'Void') +
+                            '</button>' +
+                        '</div>' +
+                        '<div class="qr-block' + (isVoid ? ' voided' : '') + '">' +
+                            '<div class="qr-canvas" data-qr-ticket-id="' + escapeHtml(ticket.ticketId || '') + '"' +
+                                ' aria-label="QR code for ticket ' + escapeHtml(ticket.ticketId || '') + '"></div>' +
+                            '<div class="qr-caption">Scan at the door</div>' +
+                            '<button type="button" class="qr-download" data-qr-ticket-id="' + escapeHtml(ticket.ticketId || '') + '" disabled>Download</button>' +
+                        '</div>' +
+                    '</div>';
+            }).join('');
+
+            // Attach handlers (avoid inline onclick escaping issues with ticket IDs)
+            grid.querySelectorAll('.void-btn').forEach(btn => {
+                if (btn.disabled) return;
+                btn.addEventListener('click', function () {
+                    openVoidDialog(btn.dataset.ticketId);
+                });
+            });
+
+            renderQrCodes(grid);
+        }
+
+        /* ---------- QR codes ---------- */
+        // IMPORTANT: the QR payload is the ticket ID and nothing else.
+        // Never pass guestName, guestEmail, or any other personal data here.
+        const QR_SIZE = 200; // rendered at 200px, displayed at 180px for crisp phone scanning
+
+        function getQrPayload(ticketId) {
+            return String(ticketId || '').trim();
+        }
+
+        function renderQrCodes(grid) {
+            grid.querySelectorAll('.qr-canvas').forEach(host => {
+                const ticketId = host.dataset.qrTicketId;
+                const payload = getQrPayload(ticketId);
+
+                if (!payload) {
+                    host.innerHTML = '<div class="qr-fallback">No ticket ID</div>';
+                    return;
+                }
+
+                if (typeof QRCode === 'undefined') {
+                    // CDN failed to load (offline, blocked, or CSP)
+                    host.innerHTML =
+                        '<div class="qr-fallback">QR library unavailable.<br>Ticket ID: ' +
+                        escapeHtml(payload) + '</div>';
+                    return;
+                }
+
+                try {
+                    host.innerHTML = '';
+                    new QRCode(host, {
+                        text: payload,          // ticket ID only
+                        width: QR_SIZE,
+                        height: QR_SIZE,
+                        colorDark: '#000000',
+                        colorLight: '#ffffff',
+                        correctLevel: QRCode.CorrectLevel.M
+                    });
+                } catch (e) {
+                    host.innerHTML = '<div class="qr-fallback">Could not generate QR code.</div>';
+                }
+            });
+
+            // Enable Download links only once the QR markup exists
+            grid.querySelectorAll('.qr-download').forEach(link => {
+                const ticketId = link.dataset.qrTicketId;
+                const host = Array.from(grid.querySelectorAll('.qr-canvas'))
+                    .find(h => h.dataset.qrTicketId === ticketId);
+
+                if (!host || !host.querySelector('img, canvas, table')) {
+                    link.setAttribute('aria-disabled', 'true');
+                    return;
+                }
+
+                link.disabled = false;
+                link.removeAttribute('aria-disabled');
+                link.addEventListener('click', function () {
+                    downloadQrPng(host, ticketId);
+                });
+            });
+        }
+
+        function downloadQrPng(host, ticketId) {
+            const safeName = String(ticketId || 'ticket').replace(/[^A-Za-z0-9-]/g, '_');
+
+            const img = host.querySelector('img');
+            const canvas = host.querySelector('canvas');
+            const rendered = findQrImage(host);
+
+            if (!rendered) {
+                showMessage('QR code is not ready yet.', 'error');
+                return;
+            }
+
+            let dataUrl = null;
+
+            // 1) Best case: the library left a PNG data URL on its <img> fallback.
+            if (img && String(img.src || '').indexOf('data:image/') === 0) {
+                dataUrl = img.src;
+            }
+
+            // 2) Otherwise re-draw the canvas at full QR_SIZE so the PNG is not blurry.
+            if (!dataUrl && canvas && canvas.width) {
+                try {
+                    const out = document.createElement('canvas');
+                    out.width = QR_SIZE;
+                    out.height = QR_SIZE;
+                    const ctx = out.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, QR_SIZE, QR_SIZE);
+                    ctx.drawImage(canvas, 0, 0, QR_SIZE, QR_SIZE);
+                    dataUrl = out.toDataURL('image/png');
+                } catch (e) {
+                    dataUrl = null;
+                }
+            }
+
+            // 3) Last resort: fetch the already-rendered image as a blob.
+            if (!dataUrl && !isSvgElement(rendered)) {
+                dataUrl = rendered.src || null;
+            }
+
+            if (!dataUrl) {
+                showMessage('Could not download the QR code.', 'error');
+                return;
+            }
+
+            try {
+                const a = document.createElement('a');
+                a.href = dataUrl;
+                a.download = 'ticket-' + safeName + '.png';
+                document.body.appendChild(a);
+                a.click();
+                if (a.parentNode) a.parentNode.removeChild(a);
+                showMessage('Downloaded ticket-' + safeName + '.png', 'success');
+            } catch (e) {
+                showMessage('Could not download the QR code.', 'error');
+            }
+        }
+
+        function isSvgElement(el) {
+            return !!el && el.tagName && el.tagName.toUpperCase() === 'SVG';
+        }
+
+        // Locate the actual rendered QR: canvas, raster <img>, or SVG/canvas <table> fallback.
+        function findQrImage(host) {
+            const img = host.querySelector('img');
+            if (img) return img;
+            const canvas = host.querySelector('canvas');
+            if (canvas) return canvas;
+            const table = host.querySelector('table');
+            if (table) return table;
+            return null;
+        }
+
+        /* ---------- Void flow ---------- */
+        let pendingVoidId = null;
+
+        function openVoidDialog(ticketId) {
+            const ticket = loadTickets().find(t => String(t.ticketId) === String(ticketId));
+            if (!ticket) {
+                showMessage('Ticket not found.', 'error');
+                return;
+            }
+            if (normalizeStatus(ticket.status) === 'void') {
+                showMessage('This ticket is already void.', 'error');
+                render();
+                return;
+            }
+            pendingVoidId = ticketId;
+            document.getElementById('void-code').textContent = ticket.ticketId;
+            document.getElementById('void-name').textContent = ticket.guestName || 'this guest';
+            document.getElementById('void-modal').classList.add('open');
+        }
+
+        function closeVoidDialog() {
+            pendingVoidId = null;
+            document.getElementById('void-modal').classList.remove('open');
+        }
+
+        function confirmVoid() {
+            if (!pendingVoidId) return;
+
+            const tickets = loadTickets();
+            const ticket = tickets.find(t => String(t.ticketId) === String(pendingVoidId));
+
+            if (!ticket) {
+                closeVoidDialog();
+                showMessage('Ticket not found.', 'error');
+                return;
+            }
+            if (normalizeStatus(ticket.status) === 'void') {
+                closeVoidDialog();
+                showMessage('This ticket is already void.', 'error');
+                render();
+                return;
+            }
+
+            ticket.status = 'void';
+            ticket.voidedAt = new Date().toISOString();
+            saveTickets(tickets);
+
+            const code = ticket.ticketId;
+            closeVoidDialog();
+            render();
+            showMessage('Ticket ' + code + ' marked as void.', 'success');
+        }
+
+        document.getElementById('confirm-void-btn').addEventListener('click', confirmVoid);
+        document.getElementById('void-modal').addEventListener('click', function (e) {
+            if (e.target === this) closeVoidDialog();
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && document.getElementById('void-modal').classList.contains('open')) {
+                closeVoidDialog();
+            }
+        });
+
+        renderToday();
+        render();
+    </script>
+</body>
+</html>

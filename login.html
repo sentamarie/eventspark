@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · EventSpark Admin</title>
+<script src="auth.js"></script>
+<script src="theme.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="auth.css">
+<style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    body {
+        display: flex;
+        min-height: 100vh;
+        padding: 32px 20px;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        background-color: var(--background);
+        color: var(--text);
+        line-height: 1.6;
+    }
+    .login-page {
+        width: 100%;
+        max-width: 440px;
+        margin: auto;
+    }
+    .header {
+        background: var(--login-header-bg);
+        color: var(--login-header-text);
+        border-radius: 16px;
+        padding: 26px 28px;
+    }
+    .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 18px;
+    }
+    .brand-mark {
+        display: grid;
+        place-items: center;
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        background: var(--login-brand-bg);
+        border: 1px solid var(--login-brand-border);
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+    }
+    .brand-text {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+    }
+    .brand-sub {
+        margin-left: 6px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: rgba(255, 255, 255, 0.6);
+    }
+    .header h1 {
+        font-size: 27px;
+        font-weight: 700;
+        line-height: 1.15;
+    }
+    .header-sub {
+        margin-top: 6px;
+        font-size: 14px;
+        color: rgba(255, 255, 255, 0.78);
+    }
+
+    .card {
+        margin-top: 16px;
+        padding: 24px 26px;
+        background: var(--login-card-bg);
+        border: 1px solid var(--login-card-border);
+        border-radius: var(--radius);
+        box-shadow: var(--card-shadow);
+    }
+    .field { margin-bottom: 16px; }
+    .field label {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--login-field-label);
+    }
+    .field input {
+        width: 100%;
+        height: 46px;
+        padding: 0 13px;
+        background: var(--login-input-bg);
+        border: 1px solid var(--login-input-border);
+        border-radius: 10px;
+        color: var(--text);
+        font-family: inherit;
+        font-size: 14px;
+        transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .field input::placeholder { color: var(--login-input-placeholder); }
+    .field input:focus {
+        outline: none;
+        border-color: var(--login-input-focus-border);
+        box-shadow: 0 0 0 3px var(--login-input-focus-ring);
+    }
+    .password-wrap { position: relative; }
+    .password-wrap input { padding-right: 66px; }
+    .toggle-password {
+        position: absolute;
+        top: 50%;
+        right: 4px;
+        transform: translateY(-50%);
+        height: 36px;
+        padding: 0 10px;
+        background: var(--login-toggle-bg);
+        border: 0;
+        border-radius: 7px;
+        color: var(--login-toggle-text);
+        font-family: inherit;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .toggle-password:hover { background: var(--login-toggle-hover); }
+    .toggle-password:focus-visible,
+    .demo-fill:focus-visible,
+    .submit:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+    }
+
+    .form-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 2px 0 18px;
+    }
+    .remember {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 13px;
+        cursor: pointer;
+    }
+    .remember input {
+        width: 15px;
+        height: 15px;
+        accent-color: var(--accent);
+        cursor: pointer;
+    }
+    .submit {
+        width: 100%;
+        height: 46px;
+        background: var(--login-submit-bg);
+        border: 0;
+        border-radius: 10px;
+        color: var(--login-submit-text);
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.15s, transform 0.05s;
+    }
+    .submit:hover { background: var(--login-submit-hover); }
+    .submit:active { transform: translateY(1px); }
+    .submit:disabled { opacity: 0.7; cursor: progress; }
+
+    .form-error {
+        margin-bottom: 16px;
+        padding: 10px 12px;
+        background: var(--login-error-bg);
+        border: 1px solid var(--login-error-border);
+        border-radius: 10px;
+        color: var(--login-error-text);
+        font-size: 13px;
+    }
+    .form-error:empty { display: none; }
+
+    .demo-box {
+        margin-top: 20px;
+        padding-top: 18px;
+        border-top: 1px solid var(--border);
+    }
+    .demo-title {
+        margin-bottom: 4px;
+        color: var(--login-demo-title);
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+    }
+    .demo-account {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px 0;
+    }
+    .demo-account + .demo-account { border-top: 1px solid var(--demo-divider); }
+    .demo-info { min-width: 0; }
+    .demo-role {
+        display: block;
+        color: var(--demo-role-text);
+        font-size: 9.5px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+    .demo-cred {
+        display: block;
+        color: var(--login-demo-cred);
+        font-size: 11.5px;
+        line-height: 1.7;
+        overflow-wrap: anywhere;
+    }
+    .demo-cred code {
+        padding: 1px 4px;
+        background: var(--login-demo-code-bg);
+        border: 1px solid var(--login-demo-code-border);
+        border-radius: 4px;
+        color: var(--login-demo-code-text);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 10.5px;
+    }
+    .demo-fill {
+        flex: none;
+        padding: 0;
+        background: none;
+        border: 0;
+        color: var(--login-demo-fill-text);
+        font-family: inherit;
+        font-size: 11.5px;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+        cursor: pointer;
+    }
+    .footer-note {
+        margin-top: 14px;
+        text-align: center;
+        color: var(--login-footer-note);
+        font-size: 12px;
+    }
+    .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+    }
+    @media (max-width: 480px) {
+        body { padding: 20px 16px; }
+        .header { padding: 22px; }
+        .header h1 { font-size: 25px; }
+        .card { padding: 20px; }
+    }
+</style>
+</head>
+<body>
+    <main class="login-page">
+        <header class="header">
+            <div class="brand">
+                <span class="brand-mark" aria-hidden="true">ES</span>
+                <span class="brand-text">EventSpark <span class="brand-sub">Admin</span></span>
+            </div>
+            <h1>Sign in</h1>
+            <p class="header-sub">Admin and event staff access.</p>
+        </header>
+
+        <section class="card" aria-labelledby="form-heading">
+            <h2 id="form-heading" class="visually-hidden">Sign in to your EventSpark account</h2>
+            <form id="login-form" novalidate>
+                <p class="form-error" id="form-error" role="alert" hidden></p>
+
+                <div class="field">
+                    <label for="email">Email</label>
+                    <input id="email" name="email" type="email" inputmode="email"
+                           autocomplete="username" spellcheck="false" autofocus
+                           placeholder="you@eventspark.co.ke" aria-describedby="form-error">
+                </div>
+
+                <div class="field">
+                    <label for="password">Password</label>
+                    <div class="password-wrap">
+                        <input id="password" name="password" type="password"
+                               autocomplete="current-password" placeholder="Your password"
+                               aria-describedby="form-error">
+                        <button type="button" class="toggle-password" id="toggle-password"
+                                aria-label="Show password" aria-pressed="false">Show</button>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <label class="remember" for="remember">
+                        <input type="checkbox" id="remember" name="remember">
+                        <span>Keep me signed in</span>
+                    </label>
+                </div>
+
+                <button type="submit" class="submit" id="submit-btn">Sign in</button>
+            </form>
+
+            <div class="demo-box">
+                <p class="demo-title">Demo accounts</p>
+                <div id="demo-accounts"></div>
+            </div>
+        </section>
+
+        <p class="footer-note">Authorized EventSpark staff only.</p>
+    </main>
+
+    <script src="auth.js"></script>
+    <script>
+        (function () {
+            'use strict';
+
+            var Auth = window.EventSparkAuth;
+            var form = document.getElementById('login-form');
+            var email = document.getElementById('email');
+            var password = document.getElementById('password');
+            var remember = document.getElementById('remember');
+            var error = document.getElementById('form-error');
+            var submit = document.getElementById('submit-btn');
+            var toggle = document.getElementById('toggle-password');
+            var demoAccounts = document.getElementById('demo-accounts');
+            var demoBox = document.querySelector('.demo-box');
+
+            if (!Auth) {
+                error.textContent = 'Sign-in is unavailable because auth.js could not load.';
+                error.hidden = false;
+                submit.disabled = true;
+                return;
+            }
+
+            var requestedNext = new URLSearchParams(window.location.search).get('next');
+            var existing = Auth.getSession();
+
+            if (existing) {
+                window.location.replace(Auth.destinationFor(existing.role, requestedNext));
+                return;
+            }
+
+            function clearError() {
+                error.textContent = '';
+                error.hidden = true;
+                email.removeAttribute('aria-invalid');
+                password.removeAttribute('aria-invalid');
+            }
+
+            function fillAccount(account) {
+                email.value = account.email;
+                password.value = account.password;
+                clearError();
+                password.focus();
+            }
+
+            var demos = Auth.demoAccounts();
+
+            if (demos.length === 0 && demoBox) {
+                demoBox.hidden = true;
+            }
+
+            demos.forEach(function (account) {
+                var row = document.createElement('div');
+                row.className = 'demo-account';
+
+                var info = document.createElement('div');
+                info.className = 'demo-info';
+
+                var role = document.createElement('span');
+                role.className = 'demo-role';
+                role.textContent = account.role === 'admin' ? 'Admin' : 'Event staff';
+
+                var cred = document.createElement('span');
+                cred.className = 'demo-cred';
+
+                var emailCode = document.createElement('code');
+                emailCode.textContent = account.email;
+
+                var passwordCode = document.createElement('code');
+                passwordCode.textContent = account.password;
+
+                cred.appendChild(emailCode);
+                cred.appendChild(document.createTextNode(' / '));
+                cred.appendChild(passwordCode);
+
+                info.appendChild(role);
+                info.appendChild(cred);
+
+                var button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'demo-fill';
+                button.textContent = 'Use';
+                button.setAttribute('aria-label', 'Use ' + role.textContent + ' demo credentials');
+                button.addEventListener('click', function () { fillAccount(account); });
+
+                row.appendChild(info);
+                row.appendChild(button);
+                demoAccounts.appendChild(row);
+            });
+
+            function showError(message, field) {
+                error.textContent = message;
+                error.hidden = false;
+                email.removeAttribute('aria-invalid');
+                password.removeAttribute('aria-invalid');
+
+                if (field === 'email') {
+                    email.setAttribute('aria-invalid', 'true');
+                    email.focus();
+                } else if (field === 'password') {
+                    password.setAttribute('aria-invalid', 'true');
+                    password.focus();
+                    password.select();
+                }
+            }
+
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+                clearError();
+
+                var result = Auth.signIn(email.value, password.value, remember.checked);
+                if (!result.ok) {
+                    showError(result.error, result.field);
+                    return;
+                }
+
+                submit.disabled = true;
+                submit.textContent = 'Signing in…';
+                window.location.replace(Auth.destinationFor(result.session.role, requestedNext));
+            });
+
+            [email, password].forEach(function (input) {
+                input.addEventListener('input', clearError);
+            });
+
+            toggle.addEventListener('click', function () {
+                var showing = password.type === 'text';
+                password.type = showing ? 'password' : 'text';
+                toggle.textContent = showing ? 'Show' : 'Hide';
+                toggle.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+                toggle.setAttribute('aria-pressed', showing ? 'false' : 'true');
+                password.focus();
+            });
+        })();
+    </script>
+</body>
+</html>

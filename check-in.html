@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EventSpark Admin — Check-In</title>
+<script src="auth.js"></script>
+<script src="theme.js"></script>
+<script>if (window.EventSparkAuth) { window.EventSparkAuth.requireAuth(); }</script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="auth.css">
+<style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    body {
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        background-color: var(--background);
+        color: var(--text);
+        line-height: 1.6;
+    }
+    .page {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 24px 20px 48px;
+    }
+    .header {
+        background: var(--accent);
+        color: #fff;
+        border-radius: 16px;
+        padding: 28px 32px;
+    }
+    .header h1 {
+        font-size: 30px;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+    .header .today {
+        margin-top: 6px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 8px;
+        font-size: 15px;
+        font-weight: 400;
+        color: var(--today-color);
+    }
+    .role-pill {
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--role-pill-bg);
+        border: 1px solid var(--role-pill-border);
+        color: var(--role-pill-text);
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        line-height: 1.6;
+        text-transform: uppercase;
+    }
+    .main-nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 20px;
+    }
+    .main-nav a {
+        color: #fff;
+        text-decoration: none;
+        font-size: 13.5px;
+        font-weight: 600;
+        padding: 7px 14px;
+        border-radius: 8px;
+        background: var(--nav-pill-bg);
+        border: 1px solid var(--nav-pill-border);
+        transition: background 0.15s;
+    }
+    .main-nav a:hover { background: var(--nav-pill-hover); }
+    .main-nav a.current { background: var(--nav-pill-active-bg); color: var(--nav-pill-active-text); border-color: var(--nav-pill-active-border); }
+
+    .stats {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 18px;
+        margin-top: 18px;
+    }
+    .stat-card {
+        background: var(--stat-card-bg);
+        border: 1px solid var(--stat-card-border);
+        border-radius: var(--radius);
+        padding: 22px 24px;
+        box-shadow: var(--card-shadow);
+    }
+    .stat-value {
+        font-size: 40px;
+        font-weight: 700;
+        line-height: 1.1;
+        color: var(--stat-value-color);
+        font-variant-numeric: tabular-nums;
+    }
+    .stat-label {
+        margin-top: 4px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--stat-label-color);
+    }
+    .stat-sub {
+        margin-top: 2px;
+        font-size: 12px;
+        color: var(--stat-sub-color);
+    }
+
+    .section-title {
+        margin: 30px 0 6px;
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--section-title-color);
+    }
+    .section-sub {
+        margin-bottom: 14px;
+        font-size: 14px;
+        color: var(--muted);
+    }
+
+    .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 24px 26px;
+        box-shadow: var(--card-shadow);
+        margin-bottom: 18px;
+    }
+    .card h2 { font-size: 18px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+    .card .hint { font-size: 13px; color: var(--muted); margin-bottom: 18px; }
+
+    .checkin-form { display: flex; gap: 10px; flex-wrap: wrap; }
+    .checkin-form input {
+        flex: 1;
+        min-width: 220px;
+        padding: 11px 14px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 15px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--text);
+        background: var(--checkin-form-input-bg);
+        border: 1px solid #e2e7ee;
+        border-radius: 8px;
+        transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .checkin-form input::placeholder {
+        text-transform: none;
+        letter-spacing: 0;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        font-size: 14px;
+    }
+    .checkin-form input:focus {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--input-focus-ring);
+    }
+    .checkin-form button {
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        padding: 11px 24px;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        color: var(--checkin-form-btn-text);
+        background: var(--checkin-form-btn-bg);
+        transition: background 0.15s;
+    }
+    .checkin-form button:hover { background: var(--checkin-form-btn-hover); }
+    .checkin-form button:active { transform: translateY(1px); }
+
+    .result {
+        margin-top: 18px;
+        padding: 14px 18px;
+        border-radius: 10px;
+        font-size: 16px;
+        font-weight: 600;
+        display: none;
+        line-height: 1.45;
+    }
+    .result.show { display: block; }
+    .result.green { background: var(--result-green-bg); color: var(--result-green-text); border: 1px solid var(--result-green-border); }
+    .result.orange { background: var(--result-orange-bg); color: var(--result-orange-text); border: 1px solid var(--result-orange-border); }
+    .result.red { background: var(--result-red-bg); color: var(--result-red-text); border: 1px solid var(--result-red-border); }
+    .result .detail {
+        display: block;
+        margin-top: 4px;
+        font-size: 13px;
+        font-weight: 500;
+        opacity: 0.85;
+    }
+
+    .checkin-list { display: flex; flex-direction: column; gap: 8px; }
+    .checkin-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+        background: var(--checkin-row-bg);
+        border: 1px solid var(--checkin-row-border);
+        border-radius: 10px;
+        padding: 12px 16px;
+    }
+    .checkin-row .who { font-weight: 600; font-size: 15px; color: var(--checkin-row-who); }
+    .checkin-row .tid {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+        color: var(--checkin-row-tid);
+        margin-left: 8px;
+    }
+    .checkin-row .when {
+        font-size: 13px;
+        color: var(--checkin-row-when);
+        font-weight: 600;
+        white-space: nowrap;
+    }
+    .empty {
+        color: var(--empty-text);
+        font-size: 14px;
+        font-style: italic;
+        padding: 4px 0;
+    }
+
+    .main-nav a:focus-visible,
+    button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+    }
+    .main-nav a:focus-visible { outline-color: #fff; }
+    html[data-theme="dark"] .main-nav a:focus-visible {
+        outline-color: var(--accent);
+    }
+
+    @media (max-width: 900px) {
+        .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 760px) {
+        .header { padding: 24px; }
+        .header h1 { font-size: 26px; }
+        .card { padding: 20px; }
+    }
+    @media (max-width: 560px) {
+        .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .stat-card { padding: 16px 18px; }
+        .stat-value { font-size: 32px; }
+        .stat-label { font-size: 13px; }
+        .stat-sub { font-size: 11.5px; }
+    }
+</style>
+</head>
+<body>
+    <main class="page">
+        <header class="header">
+            <h1 id="page-title">EventSpark Admin</h1>
+            <p class="today">
+                <span id="today-date"></span>
+                <span class="role-pill" id="session-role" hidden></span>
+            </p>
+            <nav class="main-nav" aria-label="Main sections">
+                <a href="index.html" data-admin-only>Events</a>
+                <a href="organizer.html" data-admin-only>Organizer Portal</a>
+                <a href="tickets.html" data-admin-only>Tickets</a>
+                <a href="check-in.html" class="current" aria-current="page">Check-In</a>
+                <a href="account.html">Account</a>
+                <a href="login.html" data-signout>Sign out</a>
+            </nav>
+        </header>
+
+        <!-- Dashboard: every number is derived from the ticket list on each render -->
+        <div class="stats" id="dashboard">
+            <div class="stat-card">
+                <div class="stat-value" id="dash-issued">0</div>
+                <div class="stat-label">Tickets issued</div>
+                <div class="stat-sub">All tickets</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="dash-checked">0</div>
+                <div class="stat-label">Checked in</div>
+                <div class="stat-sub">Status: checked-in</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="dash-expected">0</div>
+                <div class="stat-label">Still expected</div>
+                <div class="stat-sub">Issued − checked in − void</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="dash-rejected">0</div>
+                <div class="stat-label">Rejected attempts</div>
+                <div class="stat-sub">This session</div>
+            </div>
+        </div>
+
+        <h2 class="section-title">Check-in</h2>
+        <p class="section-sub">Scan or type a ticket ID at the door to admit a guest.</p>
+
+        <div class="card">
+            <h2>Scan a ticket</h2>
+            <p class="hint">Enter the ticket ID exactly as it appears on the ticket, e.g. WELL-MUIT.</p>
+            <form class="checkin-form" id="checkin-form" autocomplete="off">
+                <input type="text" id="ticket-input" placeholder="Enter ticket ID" aria-label="Ticket ID" autocomplete="off" spellcheck="false">
+                <button type="submit" id="checkin-btn">Check In</button>
+            </form>
+            <div class="result" id="result" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="card">
+            <h2>Last 10 check-ins</h2>
+            <p class="hint">Most recent first.</p>
+            <div class="checkin-list" id="checkin-list"></div>
+        </div>
+    </main>
+
+    <script>
+        /* ---------- Storage ---------- */
+        const TICKETS_KEY = 'eventspark_tickets';
+
+        function loadTickets() {
+            try {
+                const raw = localStorage.getItem(TICKETS_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveTickets(tickets) {
+            localStorage.setItem(TICKETS_KEY, JSON.stringify(tickets));
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text == null ? '' : String(text);
+            return div.innerHTML;
+        }
+
+        /* ---------- Status ---------- */
+        function normalizeStatus(status) {
+            const s = String(status || 'valid').trim().toLowerCase().replace(/\s+/g, '-');
+            if (s === 'checked-in' || s === 'checkedin') return 'checked-in';
+            if (s === 'void' || s === 'voided') return 'void';
+            return 'valid';
+        }
+
+        /* ---------- Formatting ---------- */
+        function formatTime(value) {
+            const d = new Date(value);
+            if (isNaN(d.getTime())) return String(value || 'an unknown time');
+            return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+        }
+
+        /* ---------- Result banner ---------- */
+        function showResult(color, message, detail) {
+            const el = document.getElementById('result');
+            el.className = 'result show ' + color;
+            el.innerHTML =
+                escapeHtml(message) +
+                (detail ? '<span class="detail">' + escapeHtml(detail) + '</span>' : '');
+        }
+
+        function clearResult() {
+            const el = document.getElementById('result');
+            el.className = 'result';
+            el.innerHTML = '';
+        }
+
+        function renderToday() {
+            const el = document.getElementById('today-date');
+            if (!el) return;
+            const now = new Date();
+            try {
+                el.textContent = now.toLocaleDateString(undefined, {
+                    weekday: 'long',
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric'
+                });
+            } catch (error) {
+                el.textContent = now.toDateString();
+            }
+        }
+
+        /* ---------- Dashboard ---------- */
+        // Only the rejected-attempt counter lives in memory (it is session state, not
+        // derivable from the ticket list). Every other figure is computed from
+        // loadTickets() on each call — nothing is cached or stored separately.
+        let rejectedAttempts = 0;
+
+        function computeStats() {
+            const tickets = loadTickets();
+            const issued = tickets.length;
+
+            let checkedIn = 0;
+            let voided = 0;
+
+            tickets.forEach(t => {
+                const s = normalizeStatus(t.status);
+                if (s === 'checked-in') checkedIn++;
+                else if (s === 'void') voided++;
+            });
+
+            // Still expected = issued - checked in - void
+            const expected = Math.max(0, issued - checkedIn - voided);
+
+            return { issued: issued, checkedIn: checkedIn, voided: voided, expected: expected };
+        }
+
+        function setDashValue(el, value) {
+            const next = String(value);
+            if (el.textContent === next) return;
+            el.textContent = next;
+            // Brief highlight so staff notice the number move
+            el.classList.remove('changed');
+            void el.offsetWidth;
+            el.classList.add('changed');
+        }
+
+        function renderDashboard() {
+            const stats = computeStats();
+
+            setDashValue(document.getElementById('dash-issued'), stats.issued);
+            setDashValue(document.getElementById('dash-checked'), stats.checkedIn);
+            setDashValue(document.getElementById('dash-expected'), stats.expected);
+            setDashValue(document.getElementById('dash-rejected'), rejectedAttempts);
+        }
+
+        /* ---------- Lookup ---------- */
+        function findTicketById(id) {
+            const tickets = loadTickets();
+            return tickets.find(t => String(t.ticketId || '').trim().toUpperCase() === id) || null;
+        }
+
+        /* ---------- Check-in ---------- */
+        // Returns 'admitted' | 'rejected' so the caller can update the dashboard.
+        function handleCheckIn(rawInput) {
+            const id = String(rawInput == null ? '' : rawInput).trim().toUpperCase();
+
+            if (!id) {
+                showResult('red', 'Please enter a ticket ID');
+                return 'rejected';
+            }
+
+            const ticket = findTicketById(id);
+
+            if (!ticket) {
+                showResult('red', 'Ticket not found');
+                return 'rejected';
+            }
+
+            const status = normalizeStatus(ticket.status);
+
+            if (status === 'checked-in') {
+                const when = ticket.checkedInAt ? formatTime(ticket.checkedInAt) : 'an unknown time';
+                showResult('orange', 'Already checked in at ' + when);
+                return 'rejected';
+            }
+
+            if (status === 'void') {
+                showResult('red', 'This ticket is void');
+                return 'rejected';
+            }
+
+            // status === 'valid' -> admit
+            const tickets = loadTickets();
+            const target = tickets.find(t => String(t.ticketId || '').trim().toUpperCase() === id);
+            if (!target) {
+                showResult('red', 'Ticket not found');
+                return 'rejected';
+            }
+
+            target.status = 'checked-in';
+            target.checkedInAt = new Date().toISOString();
+            saveTickets(tickets);
+
+            showResult('green', 'Welcome, ' + (target.guestName || 'guest'), 'Ticket ' + target.ticketId);
+            return 'admitted';
+        }
+
+        /* ---------- One attempt, then redraw everything ---------- */
+        function runCheckIn(rawInput) {
+            const outcome = handleCheckIn(rawInput);
+
+            if (outcome === 'rejected') {
+                rejectedAttempts++;
+            }
+
+            // Recalculate from the ticket list and redraw — no page refresh.
+            renderDashboard();
+            renderCheckIns();
+        }
+
+        /* ---------- Recent check-ins ---------- */
+        function renderCheckIns() {
+            const list = document.getElementById('checkin-list');
+            const checkedIn = loadTickets()
+                .filter(t => normalizeStatus(t.status) === 'checked-in')
+                .sort((a, b) => {
+                    const ta = new Date(a.checkedInAt).getTime() || 0;
+                    const tb = new Date(b.checkedInAt).getTime() || 0;
+                    return tb - ta;
+                })
+                .slice(0, 10);
+
+            if (checkedIn.length === 0) {
+                list.innerHTML = '<div class="empty">No check-ins yet.</div>';
+                return;
+            }
+
+            list.innerHTML = checkedIn.map(t => '' +
+                '<div class="checkin-row">' +
+                    '<span class="who">' + escapeHtml(t.guestName || 'Unknown guest') +
+                        '<span class="tid">' + escapeHtml(t.ticketId || '') + '</span>' +
+                    '</span>' +
+                    '<span class="when">' + escapeHtml(formatTime(t.checkedInAt)) + '</span>' +
+                '</div>'
+            ).join('');
+        }
+
+        /* ---------- Wiring ---------- */
+        const form = document.getElementById('checkin-form');
+        const input = document.getElementById('ticket-input');
+
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            const raw = input.value;
+            runCheckIn(raw);
+            if (String(raw).trim()) {
+                input.value = '';
+                input.focus();
+            }
+        });
+
+        input.addEventListener('input', function () {
+            if (document.getElementById('result').classList.contains('show')) clearResult();
+        });
+
+        /* ---------- Session chrome ---------- */
+        function applySessionChrome() {
+            const Auth = window.EventSparkAuth;
+            const session = Auth ? Auth.getSession() : null;
+            if (!session) return;
+
+            const isStaff = session.role === 'staff';
+            const role = document.getElementById('session-role');
+            if (role) {
+                role.textContent = isStaff ? 'Event staff' : 'Administrator';
+                role.hidden = false;
+            }
+
+            if (isStaff) {
+                const pageTitle = document.getElementById('page-title');
+                if (pageTitle) pageTitle.textContent = 'Event check-in';
+                document.querySelectorAll('[data-admin-only]').forEach(function (el) {
+                    el.hidden = true;
+                });
+                document.title = 'Check-In · EventSpark Staff';
+            }
+        }
+
+        renderToday();
+        applySessionChrome();
+        renderDashboard();
+        renderCheckIns();
+    </script>
+</body>
+</html>
