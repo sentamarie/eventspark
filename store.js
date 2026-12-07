@@ -14,6 +14,7 @@
 
     var KEYS = Object.freeze({
         events: 'eventspark_events',
+        eventOverrides: 'eventspark_event_overrides',
         rsvps: 'eventspark_rsvps',
         tickets: 'eventspark_tickets'
     });
@@ -22,21 +23,37 @@
         {
             id: 'summer-festival',
             title: 'Summer Festival',
-            date: '2026-12-05',
-            location: 'Kenyatta International Conference Centre'
+            date: '2027-02-20',
+            time: '12:00 PM – 10:00 PM',
+            location: 'Kenyatta International Conference Centre',
+            price: 2500,
+            category: 'Festival',
+            description: 'A full day of sound, sun and street food. Three stages, twenty food vendors and a rooftop afterparty.'
         },
         {
             id: 'tech-talk',
             title: 'Tech Talk',
-            date: '2026-11-20',
-            location: 'Nairobi National Museum'
+            date: '2027-01-22',
+            time: '9:00 AM – 5:00 PM',
+            location: 'Nairobi National Museum',
+            price: 1500,
+            category: 'Tech',
+            description: 'A full-day gathering for founders, builders and the terminally curious. Talks, demos and the hallway conversations.'
         },
         {
             id: 'wellness-day',
             title: 'Wellness Day',
-            date: '2026-09-25',
-            location: 'Giraffe Park'
+            date: '2027-03-13',
+            time: '8:00 AM – 4:00 PM',
+            location: 'Giraffe Park',
+            price: 1000,
+            category: 'Wellness',
+            description: 'Guided yoga, sound baths, long-table brunch and space to do absolutely nothing. Bring a mat and no agenda.'
         }
+    ]);
+
+    var EDITABLE_FIELDS = Object.freeze([
+        'title', 'date', 'time', 'location', 'price', 'category', 'description'
     ]);
 
     /**
@@ -54,6 +71,22 @@
             return parsed == null ? fallback : parsed;
         } catch (error) {
             return fallback;
+        }
+    }
+
+    /**
+     * Write one JSON value to localStorage without throwing.
+     * @param {string} key storage key.
+     * @param {*} value value to serialize.
+     * @returns {boolean} whether the write succeeded.
+     */
+    function writeJson(key, value) {
+        try {
+            if (!global.localStorage) return false;
+            global.localStorage.setItem(key, JSON.stringify(value));
+            return true;
+        } catch (error) {
+            return false;
         }
     }
 
@@ -102,10 +135,42 @@
                 id: event.id,
                 title: event.title,
                 date: event.date,
+                time: event.time,
                 location: event.location,
+                price: event.price,
+                category: event.category,
+                description: event.description,
                 builtin: true
             };
         });
+    }
+
+    /**
+     * Editable overrides applied to built-in events.
+     * @returns {Object} map of event id to partial event fields.
+     */
+    function eventOverrides() {
+        var data = readJson(KEYS.eventOverrides, {});
+        if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
+        return data;
+    }
+
+    /**
+     * Apply stored edits to a built-in event.
+     * @param {Object} event built-in event.
+     * @returns {Object} the merged event.
+     */
+    function withOverride(event) {
+        var override = eventOverrides()[String(event.id)];
+        if (!override || typeof override !== 'object') return event;
+        var merged = {};
+        Object.keys(event).forEach(function (key) { merged[key] = event[key]; });
+        EDITABLE_FIELDS.forEach(function (field) {
+            if (Object.prototype.hasOwnProperty.call(override, field)) {
+                merged[field] = override[field];
+            }
+        });
+        return merged;
     }
 
     /**
@@ -124,18 +189,22 @@
                     id: event.id,
                     title: event.title || 'Untitled event',
                     date: event.date || '',
+                    time: event.time || '',
                     location: event.location || '',
+                    price: toCount(event.price),
+                    category: event.category || 'Other',
+                    description: event.description || '',
                     builtin: false
                 };
             });
     }
 
     /**
-     * Every event the app knows about: built-in first, then submitted.
+     * Every event the app knows about: edited built-ins first, then submitted.
      * @returns {Array<Object>} the event list.
      */
     function listEvents() {
-        return builtinEvents().concat(userEvents());
+        return builtinEvents().map(withOverride).concat(userEvents());
     }
 
     /**
@@ -276,6 +345,90 @@
     }
 
     /**
+     * Update an event from the admin editor.
+     * Built-in events keep their base record and store an editable override;
+     * organizer-submitted events are updated in their own storage array.
+     * @param {*} id event id.
+     * @param {Object} patch fields to update.
+     * @returns {{ok: boolean, error?: string, event?: Object}} result.
+     */
+    function updateEvent(id, patch) {
+        var event = listEvents().find(function (item) {
+            return String(item.id) === String(id);
+        });
+        if (!event) return { ok: false, error: 'That event no longer exists.' };
+        if (!patch || typeof patch !== 'object') return { ok: false, error: 'No changes supplied.' };
+
+        var clean = {};
+        EDITABLE_FIELDS.forEach(function (field) {
+            if (!Object.prototype.hasOwnProperty.call(patch, field)) return;
+            if (field === 'price') {
+                var price = Number(patch.price);
+                if (!Number.isFinite(price) || price < 0) return;
+                clean.price = Math.round(price);
+            } else {
+                clean[field] = String(patch[field] == null ? '' : patch[field]).trim();
+            }
+        });
+
+        if (Object.prototype.hasOwnProperty.call(clean, 'title') && !clean.title) {
+            return { ok: false, error: 'Event title is required.' };
+        }
+        if (Object.prototype.hasOwnProperty.call(clean, 'date') &&
+            !/^\d{4}-\d{2}-\d{2}$/.test(clean.date)) {
+            return { ok: false, error: 'Choose a valid event date.' };
+        }
+        if (Object.prototype.hasOwnProperty.call(clean, 'location') && !clean.location) {
+            return { ok: false, error: 'Event location is required.' };
+        }
+
+        if (event.builtin) {
+            var overrides = eventOverrides();
+            var existing = overrides[String(event.id)] && typeof overrides[String(event.id)] === 'object'
+                ? overrides[String(event.id)]
+                : {};
+            overrides[String(event.id)] = Object.assign({}, existing, clean);
+            if (!writeJson(KEYS.eventOverrides, overrides)) {
+                return { ok: false, error: 'Could not save changes in this browser.' };
+            }
+            return { ok: true, event: getEvent(event.id) };
+        }
+
+        var stored = readJson(KEYS.events, []);
+        if (!Array.isArray(stored)) stored = [];
+        var changed = false;
+        stored = stored.map(function (item) {
+            if (!item || String(item.id) !== String(event.id)) return item;
+            changed = true;
+            return Object.assign({}, item, clean);
+        });
+        if (!changed) return { ok: false, error: 'That event no longer exists.' };
+        if (!writeJson(KEYS.events, stored)) {
+            return { ok: false, error: 'Could not save changes in this browser.' };
+        }
+        return { ok: true, event: getEvent(event.id) };
+    }
+
+    /**
+     * A compact snapshot of editable events for the mobile app build.
+     * @returns {Array<Object>} event fields used by the app.
+     */
+    function appEvents() {
+        return listEvents().map(function (event) {
+            return {
+                id: event.id,
+                title: event.title,
+                date: event.date,
+                time: event.time || '',
+                location: event.location,
+                price: event.price,
+                category: event.category || 'Other',
+                description: event.description || ''
+            };
+        });
+    }
+
+    /**
      * Dashboard totals, calculated from storage on every call.
      * @returns {{events: number, guests: number, checkedIn: number}} the totals.
      */
@@ -313,6 +466,8 @@
         userEvents: userEvents,
         listEvents: listEvents,
         getEvent: getEvent,
+        updateEvent: updateEvent,
+        appEvents: appEvents,
         rsvpKeysFor: rsvpKeysFor,
         guestsForEvent: guestsForEvent,
         guestCountForEvent: guestCountForEvent,
